@@ -144,8 +144,17 @@ export function createPdfSession() {
   function close() {
     pageCache.clear();
     if (pdfDoc) {
-      pdfDoc.destroy().catch(() => {});
+      const doc = pdfDoc;
       pdfDoc = null;
+      try {
+        if (typeof doc.destroy === "function") {
+          Promise.resolve(doc.destroy()).catch(() => {});
+        } else if (typeof doc.loadingTask?.destroy === "function") {
+          Promise.resolve(doc.loadingTask.destroy()).catch(() => {});
+        } else {
+          doc.cleanup?.();
+        }
+      } catch {}
     }
     sourceUrl = null;
     title = "";

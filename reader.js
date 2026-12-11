@@ -74,8 +74,17 @@ async function openVisualPdfFromUrl(url) {
 
 async function openVisualPdfFromBytes(bytes) {
   if (visualPdfDoc) {
-    await visualPdfDoc.destroy().catch(() => {});
+    const prevDoc = visualPdfDoc;
     visualPdfDoc = null;
+    try {
+      if (typeof prevDoc.destroy === "function") {
+        await prevDoc.destroy();
+      } else if (typeof prevDoc.loadingTask?.destroy === "function") {
+        await prevDoc.loadingTask.destroy();
+      } else {
+        prevDoc.cleanup?.();
+      }
+    } catch {}
   }
   renderedPageNum = 0;
   visualPdfDoc = await pdfjsLib.getDocument({
@@ -229,7 +238,7 @@ function syncUIWithPdfState(state) {
   } else if (state.status === "paused") {
     playPauseBtn.textContent = "▶ Resume";
   } else {
-    playPauseBtn.textContent = "▶ Read PDF";
+    playPauseBtn.textContent = state.hasResume ? "▶ Resume PDF" : "▶ Read PDF";
   }
 
   stopBtn.disabled = state.status === "idle";
@@ -299,7 +308,7 @@ async function handleLocalFile(file) {
   });
   if (resp?.data) {
     syncUIWithPdfState(resp.data);
-    await renderPage(1);
+    await renderPage(resp.data.currentPage || 1);
   }
 }
 
@@ -395,13 +404,15 @@ async function init() {
     try {
       await openVisualPdfFromUrl(urlParam);
       const stateResp = await offscreenCall({ action: "pdfLoadUrl", url: urlParam });
-      if (initialPage > 1 && stateResp?.data?.numPages >= initialPage) {
+      let activeData = stateResp?.data;
+      if (initialPage > 1 && activeData?.numPages >= initialPage && activeData.currentPage !== initialPage) {
         const jumpResp = await offscreenCall({ action: "pdfGoToPage", page: initialPage });
-        syncUIWithPdfState(jumpResp?.data || stateResp.data);
-      } else if (stateResp?.data) {
-        syncUIWithPdfState(stateResp.data);
+        activeData = jumpResp?.data || activeData;
       }
-      await renderPage(initialPage);
+      if (activeData) {
+        syncUIWithPdfState(activeData);
+      }
+      await renderPage(activeData?.currentPage || initialPage);
     } catch (err) {
       if (urlParam.startsWith("file://")) {
         showBanner(

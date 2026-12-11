@@ -31,6 +31,9 @@
     inIntro: false,
     cachedVoices: [], // [{ voiceURI, name, lang, isLocalAI, label }]
     activeMode: "browser", // 'piper' | 'browser'
+    resumePoint: null, // { index, text, isSelection, selectionText, total }
+    isSelection: false,
+    lastSelectionText: "",
   };
 
   const EXCLUDED_SELECTOR = [
@@ -1011,11 +1014,96 @@
     return `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M19.4 13a7.7 7.7 0 0 0 .06-1 7.7 7.7 0 0 0-.06-1l1.86-1.45a.5.5 0 0 0 .12-.63l-1.76-3.05a.5.5 0 0 0-.6-.22l-2.2.88a7.3 7.3 0 0 0-1.73-1l-.33-2.34a.5.5 0 0 0-.5-.43h-3.52a.5.5 0 0 0-.5.43l-.33 2.34a7.3 7.3 0 0 0-1.73 1l-2.2-.88a.5.5 0 0 0-.6.22L3.62 8.92a.5.5 0 0 0 .12.63L5.6 11a7.7 7.7 0 0 0 0 2l-1.86 1.45a.5.5 0 0 0-.12.63l1.76 3.05a.5.5 0 0 0 .6.22l2.2-.88a7.3 7.3 0 0 0 1.73 1l.33 2.34a.5.5 0 0 0 .5.43h3.52a.5.5 0 0 0 .5-.43l.33-2.34a7.3 7.3 0 0 0 1.73-1l2.2.88a.5.5 0 0 0 .6-.22l1.76-3.05a.5.5 0 0 0-.12-.63L19.4 13ZM12 15.5A3.5 3.5 0 1 1 15.5 12 3.5 3.5 0 0 1 12 15.5Z"/></svg>`;
   }
 
+  function getPageResumeKey() {
+    try {
+      return typeof location !== "undefined" && location.href
+        ? location.href.split("#")[0]
+        : "";
+    } catch {
+      return "";
+    }
+  }
+
+  function loadWebResumePoint() {
+    const key = getPageResumeKey();
+    if (!key || typeof chrome === "undefined" || !chrome.storage?.local) {
+      return Promise.resolve(null);
+    }
+    return new Promise((resolve) => {
+      try {
+        chrome.storage.local.get(["readaloudWebResume"], (res) => {
+          if (chrome.runtime?.lastError) {
+            resolve(null);
+            return;
+          }
+          const map = res?.readaloudWebResume || {};
+          resolve(map[key] || null);
+        });
+      } catch {
+        resolve(null);
+      }
+    });
+  }
+
+  function saveWebResumePoint(point) {
+    const key = getPageResumeKey();
+    if (!key || !point || typeof chrome === "undefined" || !chrome.storage?.local) return;
+    try {
+      chrome.storage.local.get(["readaloudWebResume"], (res) => {
+        if (chrome.runtime?.lastError) return;
+        const map = { ...(res?.readaloudWebResume || {}) };
+        delete map[key];
+        map[key] = {
+          index: point.index,
+          text: point.text,
+          total: point.total,
+          isSelection: false,
+          updatedAt: Date.now(),
+        };
+        const keys = Object.keys(map);
+        while (keys.length > 25) {
+          delete map[keys.shift()];
+        }
+        chrome.storage.local.set({ readaloudWebResume: map });
+      });
+    } catch {}
+  }
+
+  function clearWebResumePoint() {
+    const key = getPageResumeKey();
+    if (!key || typeof chrome === "undefined" || !chrome.storage?.local) return;
+    try {
+      chrome.storage.local.get(["readaloudWebResume"], (res) => {
+        if (chrome.runtime?.lastError) return;
+        const map = { ...(res?.readaloudWebResume || {}) };
+        if (!(key in map)) return;
+        delete map[key];
+        chrome.storage.local.set({ readaloudWebResume: map });
+      });
+    } catch {}
+  }
+
+  function resolveResumeSentenceIndex(sentences, savedPoint) {
+    if (!savedPoint || !sentences.length) return 0;
+    const clamped = Math.max(0, Math.min(sentences.length - 1, savedPoint.index || 0));
+    if (savedPoint.text) {
+      if (sentences[clamped]?.text === savedPoint.text) return clamped;
+      const exactMatch = sentences.findIndex((s) => s.text === savedPoint.text);
+      if (exactMatch >= 0) return exactMatch;
+    }
+    return clamped;
+  }
+
   function getPublicStatus() {
     const total = state.sentences.length;
-    const progressPct =
-      total > 0 && state.status !== "idle"
-        ? Math.min(100, Math.round(((state.index + 1) / total) * 100))
+    const isActive = total > 0 && state.status !== "idle";
+    const resumeIdx = state.resumePoint?.index ?? 0;
+    const resumeTot = state.resumePoint?.total ?? 0;
+    const hasResume = state.status === "idle" && Boolean(state.resumePoint && resumeTot > 0);
+    const progressPct = isActive
+      ? Math.min(100, Math.round(((state.index + 1) / total) * 100))
+      : hasResume
+        ? Math.min(100, Math.round(((resumeIdx + 1) / resumeTot) * 100))
         : 0;
     return {
       status: state.status,
@@ -1023,6 +1111,9 @@
       totalSentences: total,
       progressPct,
       currentSentenceText: state.sentences[state.index]?.text || "",
+      hasResume,
+      resumeIndex: resumeIdx,
+      resumeTotal: resumeTot,
     };
   }
 
@@ -1043,7 +1134,12 @@
       nextBtn.style.display = active ? "flex" : "none";
       playBtn.innerHTML = status === "playing" ? iconPause() : iconPlay();
       playBtn.setAttribute("aria-label", status === "playing" ? "Pause" : "Play");
-      playBtn.title = status === "playing" ? "Pause reading" : "Read this page aloud";
+      playBtn.title =
+        status === "playing"
+          ? "Pause reading"
+          : state.resumePoint
+            ? "Resume reading from where you stopped"
+            : "Read this page aloud";
     }
     broadcastStatus();
   }
@@ -1192,7 +1288,7 @@
 
   function speakFrom(index) {
     if (index >= state.sentences.length) {
-      stop();
+      stop(true);
       return;
     }
     state.inIntro = false;
@@ -1234,6 +1330,8 @@
   async function start() {
     const myStart = ++state.startEpoch;
     const selectionText = getSelectionText();
+    state.isSelection = Boolean(selectionText);
+    state.lastSelectionText = selectionText;
     state.sentences = selectionText
       ? sentencesFromPlainText(selectionText)
       : wrapPageForHighlighting();
@@ -1246,19 +1344,45 @@
     setWidgetState("playing");
     await new Promise((r) => loadSettings(r));
     if (myStart !== state.startEpoch || state.status !== "playing") return;
+
+    let savedPoint = state.resumePoint;
+    if (!state.isSelection && !savedPoint) {
+      savedPoint = await loadWebResumePoint();
+      if (myStart !== state.startEpoch || state.status !== "playing") return;
+    }
+
     await fetchAvailableVoices();
     if (myStart !== state.startEpoch || state.status !== "playing") return;
 
     cancelCurrentSpeech();
     state.sessionId++;
-    state.index = 0;
+
+    let startIndex = 0;
+    let shouldSkipIntro = false;
+    if (savedPoint) {
+      if (state.isSelection) {
+        if (savedPoint.isSelection && savedPoint.selectionText === selectionText) {
+          startIndex = resolveResumeSentenceIndex(state.sentences, savedPoint);
+          shouldSkipIntro = true;
+        }
+      } else if (!savedPoint.isSelection) {
+        startIndex = resolveResumeSentenceIndex(state.sentences, savedPoint);
+        shouldSkipIntro = true;
+      }
+    }
+
+    state.index = startIndex;
 
     // Tell background to stop any PDF or other-tab audio before starting
     chrome.runtime.sendMessage({ action: "webPlaybackStarting" }).catch(() => {});
 
-    speakIntro(() => {
-      if (state.status === "playing") speakFrom(0);
-    });
+    if (shouldSkipIntro) {
+      if (state.status === "playing") speakFrom(startIndex);
+    } else {
+      speakIntro(() => {
+        if (state.status === "playing") speakFrom(0);
+      });
+    }
   }
 
   function pause() {
@@ -1289,8 +1413,24 @@
     }
   }
 
-  function stop() {
+  function stop(clearResume = false) {
     state.startEpoch++;
+    if (clearResume) {
+      state.resumePoint = null;
+      clearWebResumePoint();
+    } else if (state.sentences.length > 0 && !state.inIntro && state.index < state.sentences.length) {
+      const point = {
+        index: state.index,
+        text: state.sentences[state.index]?.text || "",
+        isSelection: state.isSelection,
+        selectionText: state.lastSelectionText || "",
+        total: state.sentences.length,
+      };
+      state.resumePoint = point;
+      if (!point.isSelection) {
+        saveWebResumePoint(point);
+      }
+    }
     cancelCurrentSpeech();
     state.sessionId++;
     state.inIntro = false;
@@ -1319,7 +1459,7 @@
   function nextSentence() {
     if (!state.sentences.length) return;
     if (state.index + 1 >= state.sentences.length) {
-      if (state.status === "playing") stop();
+      if (state.status === "playing") stop(true);
       return;
     }
     const target = state.index + 1;
@@ -1502,6 +1642,12 @@
     buildWidget();
     loadSettings(() => populateVoiceOptions());
     synth.addEventListener("voiceschanged", populateVoiceOptions);
+    loadWebResumePoint().then((pt) => {
+      if (pt && state.status === "idle" && !state.resumePoint) {
+        state.resumePoint = pt;
+        setWidgetState("idle");
+      }
+    });
   }
 
   if (document.readyState === "loading") {

@@ -71,6 +71,7 @@ const pdfState = {
   error: null,
   isSynthesizing: false,
   tabId: null,
+  stoppedPosition: null, // { key, currentPage, sentenceIndex, rangeStart, rangeEnd }
 };
 
 const activeDownloads = new Map(); // voiceId -> { loaded, total }
@@ -190,12 +191,76 @@ function clearAllSpeech() {
   } catch {}
 }
 
+function getPdfDocKey() {
+  const url = pdfState.url || "";
+  if (url && url.includes("://")) return url.split("#")[0];
+  if (url || pdfState.title) {
+    return `local-pdf:${pdfState.title || url}:${pdfState.numPages || 0}`;
+  }
+  return "";
+}
+
+function loadAllPdfResumePositions() {
+  return new Promise((resolve) => {
+    try {
+      chrome.runtime.sendMessage({ action: "getPdfResumePositions" }, (resp) => {
+        if (chrome.runtime?.lastError || !resp || typeof resp !== "object") {
+          resolve({});
+        } else {
+          resolve(resp);
+        }
+      });
+    } catch {
+      resolve({});
+    }
+  });
+}
+
+async function savePdfResumePosition(docKey, pos) {
+  if (!docKey || !pos) return;
+  const map = { ...(await loadAllPdfResumePositions()) };
+  delete map[docKey];
+  map[docKey] = {
+    currentPage: pos.currentPage,
+    sentenceIndex: pos.sentenceIndex,
+    rangeStart: pos.rangeStart,
+    rangeEnd: pos.rangeEnd,
+    updatedAt: Date.now(),
+  };
+  const keys = Object.keys(map);
+  while (keys.length > 25) {
+    delete map[keys.shift()];
+  }
+  chrome.runtime.sendMessage({ action: "savePdfResumePositions", positions: map }, () => {
+    void chrome.runtime?.lastError;
+  });
+}
+
+async function clearPdfResumePosition(docKey) {
+  if (!docKey) return;
+  const map = { ...(await loadAllPdfResumePositions()) };
+  if (!(docKey in map)) return;
+  delete map[docKey];
+  chrome.runtime.sendMessage({ action: "savePdfResumePositions", positions: map }, () => {
+    void chrome.runtime?.lastError;
+  });
+}
+
 function getPublicPdfState() {
   const totalSentences = pdfState.sentences.length;
   const pagePct =
     totalSentences > 0
       ? Math.min(100, Math.round(((pdfState.sentenceIndex + (pdfState.status === "idle" ? 0 : 1)) / totalSentences) * 100))
       : 0;
+  const docKey = getPdfDocKey();
+  const hasResume =
+    pdfState.status === "idle" &&
+    Boolean(
+      pdfState.stoppedPosition &&
+        pdfState.stoppedPosition.key === docKey &&
+        (pdfState.stoppedPosition.sentenceIndex > 0 ||
+          pdfState.stoppedPosition.currentPage > (pdfState.rangeStart || 1))
+    );
 
   return {
     status: pdfState.status,
@@ -208,6 +273,7 @@ function getPublicPdfState() {
     sentenceIndex: pdfState.sentenceIndex,
     totalSentences,
     pagePct,
+    hasResume,
     currentSentenceText: pdfState.currentSentenceText,
     currentParagraphIndex: pdfState.sentences[pdfState.sentenceIndex]?.paragraphIndex ?? 0,
     scannedWarning: pdfState.scannedWarning,
@@ -433,8 +499,33 @@ async function applyLoadedPdfInfo(info, tabId) {
   pdfState.error = null;
   pdfState.status = "idle";
   pdfState.tabId = tabId ?? null;
+  pdfState.stoppedPosition = null;
 
-  await loadPdfPageIntoState(1);
+  const docKey = getPdfDocKey();
+  const savedAll = await loadAllPdfResumePositions();
+  const saved = docKey ? savedAll[docKey] : null;
+
+  if (saved && saved.currentPage >= 1 && saved.currentPage <= info.numPages) {
+    const startR = clampPage(saved.rangeStart ?? 1, info.numPages);
+    const endR = Math.max(startR, clampPage(saved.rangeEnd ?? info.numPages, info.numPages));
+    pdfState.rangeStart = startR;
+    pdfState.rangeEnd = endR;
+    await loadPdfPageIntoState(saved.currentPage);
+    const maxIdx = Math.max(0, pdfState.sentences.length - 1);
+    const restoredIdx = Math.max(0, Math.min(maxIdx, saved.sentenceIndex || 0));
+    pdfState.sentenceIndex = restoredIdx;
+    pdfState.currentSentenceText = pdfState.sentences[restoredIdx]?.text || "";
+    pdfState.stoppedPosition = {
+      key: docKey,
+      currentPage: pdfState.currentPage,
+      sentenceIndex: restoredIdx,
+      rangeStart: startR,
+      rangeEnd: endR,
+    };
+  } else {
+    await loadPdfPageIntoState(1);
+  }
+
   broadcastPdfState();
   return getPublicPdfState();
 }
@@ -552,7 +643,7 @@ async function speakPdfSentence(pageNum, sentenceIdx) {
   } catch {}
 
   if (pageNum > pdfState.rangeEnd) {
-    pdfStop();
+    pdfStop({ clearResume: true });
     return;
   }
 
@@ -591,7 +682,7 @@ async function speakPdfSentence(pageNum, sentenceIdx) {
     if (pageData.pageNum < pdfState.rangeEnd) {
       await speakPdfSentence(pageData.pageNum + 1, 0);
     } else {
-      pdfStop();
+      pdfStop({ clearResume: true });
     }
     return;
   }
@@ -737,11 +828,23 @@ async function pdfStart({ page, rangeStart, rangeEnd } = {}) {
     pdfState.rangeEnd = Math.max(endR, targetPage);
   }
 
+  const docKey = getPdfDocKey();
+  const resumeMatches =
+    pdfState.stoppedPosition &&
+    pdfState.stoppedPosition.key === docKey &&
+    pdfState.stoppedPosition.currentPage === targetPage;
+  const startSentenceIdx = resumeMatches
+    ? Math.max(0, pdfState.stoppedPosition.sentenceIndex || 0)
+    : 0;
+  if (!resumeMatches) {
+    pdfState.stoppedPosition = null;
+  }
+
   pdfState.status = "playing";
   pdfState.error = null;
   broadcastPdfState();
 
-  await speakPdfSentence(targetPage, 0);
+  await speakPdfSentence(targetPage, startSentenceIdx);
   return getPublicPdfState();
 }
 
@@ -781,12 +884,39 @@ async function pdfResume() {
   return getPublicPdfState();
 }
 
-function pdfStop() {
+function pdfStop(opts = {}) {
+  const clearResume = Boolean(opts && opts.clearResume);
+  const wasActive = pdfState.status === "playing" || pdfState.status === "paused";
+  const docKey = getPdfDocKey();
+
   clearAllSpeech();
-  pdfState.status = pdfSession.getDoc() ? "idle" : "idle";
+  pdfState.status = "idle";
   pdfState.isSynthesizing = false;
-  pdfState.sentenceIndex = 0;
-  pdfState.currentSentenceText = pdfState.sentences[0]?.text || "";
+
+  if (clearResume) {
+    pdfState.stoppedPosition = null;
+    pdfState.currentPage = pdfState.rangeStart || 1;
+    pdfState.sentenceIndex = 0;
+    pdfState.currentSentenceText = pdfState.sentences[0]?.text || "";
+    if (docKey) clearPdfResumePosition(docKey);
+    if (pdfSession.getDoc()) {
+      loadPdfPageIntoState(pdfState.currentPage)
+        .then(() => broadcastPdfState())
+        .catch(() => broadcastPdfState());
+      return getPublicPdfState();
+    }
+  } else if (wasActive && pdfSession.getDoc()) {
+    const savedPos = {
+      key: docKey,
+      currentPage: pdfState.currentPage,
+      sentenceIndex: pdfState.sentenceIndex,
+      rangeStart: pdfState.rangeStart,
+      rangeEnd: pdfState.rangeEnd,
+    };
+    pdfState.stoppedPosition = savedPos;
+    if (docKey) savePdfResumePosition(docKey, savedPos);
+  }
+
   broadcastPdfState();
   return getPublicPdfState();
 }
@@ -809,6 +939,16 @@ async function pdfGoToPage(pageNum, preservePlayback = true) {
   } else {
     if (pdfState.status === "paused") {
       pdfState.sentenceIndex = 0;
+    } else {
+      const docKey = getPdfDocKey();
+      pdfState.stoppedPosition = {
+        key: docKey,
+        currentPage: target,
+        sentenceIndex: 0,
+        rangeStart: pdfState.rangeStart,
+        rangeEnd: pdfState.rangeEnd,
+      };
+      if (docKey) savePdfResumePosition(docKey, pdfState.stoppedPosition);
     }
     broadcastPdfState();
   }
@@ -835,7 +975,7 @@ async function pdfJumpSentence(delta) {
       await loadPdfPageIntoState(targetPage);
       targetIdx = 0;
     } else {
-      if (wasPlaying) return pdfStop();
+      if (wasPlaying) return pdfStop({ clearResume: true });
       targetIdx = Math.max(0, pdfState.sentences.length - 1);
     }
   }
@@ -848,6 +988,17 @@ async function pdfJumpSentence(delta) {
     pdfState.status = "playing";
     await speakPdfSentence(targetPage, targetIdx);
   } else {
+    if (pdfState.status === "idle") {
+      const docKey = getPdfDocKey();
+      pdfState.stoppedPosition = {
+        key: docKey,
+        currentPage: targetPage,
+        sentenceIndex: targetIdx,
+        rangeStart: pdfState.rangeStart,
+        rangeEnd: pdfState.rangeEnd,
+      };
+      if (docKey) savePdfResumePosition(docKey, pdfState.stoppedPosition);
+    }
     broadcastPdfState();
   }
   return getPublicPdfState();

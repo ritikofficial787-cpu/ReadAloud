@@ -360,8 +360,12 @@ function renderPdfState(state) {
     stopBtn.disabled = false;
   } else {
     playPauseBtn.classList.add("wide");
-    playPauseBtn.innerHTML = `${ICON_PLAY} <span>Read PDF</span>`;
-    statusLabel.textContent = numPages > 0 ? `Ready · ${numPages} page${numPages > 1 ? "s" : ""}` : "Ready";
+    playPauseBtn.innerHTML = `${ICON_PLAY} <span>${state.hasResume ? "Resume PDF" : "Read PDF"}</span>`;
+    if (state.hasResume) {
+      statusLabel.textContent = `Stopped · Resume Page ${state.currentPage}/${numPages} (${state.sentenceIndex + 1}/${state.totalSentences})`;
+    } else {
+      statusLabel.textContent = numPages > 0 ? `Ready · ${numPages} page${numPages > 1 ? "s" : ""}` : "Ready";
+    }
     stopBtn.disabled = true;
   }
 
@@ -413,7 +417,13 @@ function renderWebState(state) {
     stopBtn.disabled = false;
   } else {
     playPauseBtn.innerHTML = ICON_PLAY;
-    statusLabel.textContent = "Ready";
+    if (state?.hasResume) {
+      statusLabel.textContent = `Stopped · Resume at ${state.resumeIndex + 1}/${state.resumeTotal}`;
+      playPauseBtn.title = "Resume reading from where you stopped";
+    } else {
+      statusLabel.textContent = "Ready";
+      playPauseBtn.title = "Play or Pause";
+    }
     stopBtn.disabled = true;
   }
 

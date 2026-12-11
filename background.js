@@ -201,6 +201,20 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       return true;
     }
 
+    case "getPdfResumePositions": {
+      chrome.storage.local.get(["readaloudPdfResume"], (res) => {
+        sendResponse(res?.readaloudPdfResume || {});
+      });
+      return true;
+    }
+
+    case "savePdfResumePositions": {
+      chrome.storage.local.set({ readaloudPdfResume: msg.positions || {} }, () => {
+        sendResponse({ ok: true });
+      });
+      return true;
+    }
+
     case "isAllowedFileAccess": {
       chrome.extension.isAllowedFileSchemeAccess((allowed) => {
         sendResponse({ allowed: Boolean(allowed) });
