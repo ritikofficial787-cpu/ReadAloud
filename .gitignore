@@ -1,0 +1,45 @@
+# Environment and secret files (hide sensitive configuration)
+.env
+.env.*
+!.env.example
+
+# Signing keys, certificates, and credentials
+*.pem
+*.key
+*.p12
+*.pfx
+*secret*
+*credential*
+key.json
+private/
+secrets/
+
+# Packaged extension builds and distributions
+*.crx
+*.zip
+dist/
+build/
+
+# Local private documents (avoid uploading personal PDFs)
+*.pdf
+
+# Dependencies, temporary artifacts, and logs
+node_modules/
+scratch/
+*.log
+npm-debug.log*
+
+# OS and IDE metadata
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Optional: uncomment the lines below if you prefer not to upload ~240 MB
+# of pre-bundled .onnx neural voice models to GitHub and instead distribute
+# models separately (each .onnx file here is ~60 MB, which triggers a GitHub
+# >50 MB warning though still under the 100 MB hard file size limit).
+# models/*.onnx

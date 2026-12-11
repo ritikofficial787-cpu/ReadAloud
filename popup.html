@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>ReadAloud</title>
+<style>
+  :root {
+    --accent: #0d9488;
+    --accent-hover: #0f766e;
+    --accent-soft: rgba(13, 148, 136, 0.1);
+    --bg: #ffffff;
+    --surface: #f8fafc;
+    --text: #0f172a;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --warn-bg: #fffbeb;
+    --warn-text: #92400e;
+    --warn-border: #fde68a;
+    --radius: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141416;
+      --surface: #1c1c20;
+      --text: #f4f4f5;
+      --muted: #a1a1aa;
+      --border: #27272a;
+      --warn-bg: #271a08;
+      --warn-text: #fcd34d;
+      --warn-border: #78350f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    width: 316px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Header */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 12px 16px 10px;
+  }
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+  }
+  .header .logo {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    flex-shrink: 0;
+  }
+  .header h1 {
+    font-size: 13.5px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    margin: 0;
+  }
+  .header p {
+    font-size: 11px;
+    margin: 1px 0 0;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 175px;
+  }
+  .mode-badge {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+
+  /* Minimal Segmented Control */
+  .tabs-wrap {
+    padding: 0 16px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .tabs {
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  .tab-btn {
+    flex: 1;
+    appearance: none;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: 500;
+    padding: 5px 8px;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .tab-btn.active {
+    background: var(--bg);
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  }
+
+  .panel { padding: 14px 16px 16px; }
+  .panel[hidden] { display: none; }
+
+  /* Minimal Player */
+  .controls {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0 10px;
+  }
+  .ctrl-btn {
+    all: unset;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--accent);
+    color: #fff;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.1s ease;
+  }
+  .ctrl-btn:hover:not(:disabled) { background: var(--accent-hover); }
+  .ctrl-btn:active:not(:disabled) { transform: scale(0.96); }
+  .ctrl-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .ctrl-btn.secondary {
+    width: 34px;
+    height: 34px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+  .ctrl-btn.secondary:hover:not(:disabled) {
+    background: var(--surface);
+    border-color: var(--muted);
+  }
+  .ctrl-btn.wide {
+    width: auto;
+    height: 38px;
+    border-radius: 999px;
+    padding: 0 16px;
+    font-size: 12.5px;
+    font-weight: 600;
+    gap: 6px;
+  }
+
+  #statusLabel {
+    text-align: center;
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+
+  .progress-wrap {
+    height: 3px;
+    background: var(--border);
+    border-radius: 999px;
+    overflow: hidden;
+    margin-bottom: 14px;
+  }
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--accent);
+    transition: width 0.2s ease;
+  }
+
+  /* Form Controls */
+  .field { margin-bottom: 12px; }
+  .field:last-child { margin-bottom: 0; }
+  .field label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-bottom: 5px;
+  }
+  .field label strong {
+    color: var(--text);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  select, input[type=number] {
+    width: 100%;
+    padding: 6px 9px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 12px;
+    outline: none;
+    transition: border-color 0.15s ease;
+  }
+  select:focus, input[type=number]:focus {
+    border-color: var(--accent);
+  }
+
+  input[type=range] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--border);
+    outline: none;
+    cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid var(--bg);
+    box-shadow: 0 0 0 1px var(--border);
+    cursor: pointer;
+  }
+
+  .row-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .inline-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .btn-sm {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    border-radius: 7px;
+    padding: 5px 9px;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color 0.15s ease, color 0.15s ease;
+  }
+  .btn-sm:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  .btn-sm:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-sm.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .btn-sm.primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+    color: #fff;
+  }
+
+  /* PDF Minimal Strip */
+  .pdf-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px;
+    margin-bottom: 12px;
+  }
+  .pdf-title {
+    font-size: 11.5px;
+    font-weight: 600;
+    margin-bottom: 8px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pdf-page-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 8px;
+    font-size: 11.5px;
+  }
+  .pdf-page-row input[type=number] {
+    width: 48px;
+    text-align: center;
+    padding: 4px;
+  }
+  .pdf-range-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .pdf-range-row input[type=number] {
+    width: 46px;
+    text-align: center;
+    padding: 4px;
+  }
+
+  .sentence-preview {
+    background: var(--surface);
+    border-left: 2px solid var(--accent);
+    border-radius: 4px;
+    padding: 6px 9px;
+    font-size: 11px;
+    line-height: 1.45;
+    max-height: 54px;
+    overflow-y: auto;
+    margin-bottom: 10px;
+    color: var(--text);
+  }
+  .sentence-preview[hidden] { display: none; }
+
+  .alert-box {
+    background: var(--warn-bg);
+    color: var(--warn-text);
+    border: 1px solid var(--warn-border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 11px;
+    line-height: 1.45;
+    margin-bottom: 10px;
+  }
+  .alert-box[hidden] { display: none; }
+
+  .voice-badge-row {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .voice-desc {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 4px;
+    line-height: 1.35;
+  }
+  .voice-desc[hidden] { display: none; }
+
+  .tag-pill {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .tag-pill.browser {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+
+  .catalog-section {
+    margin-top: 12px;
+    border-top: 1px solid var(--border);
+    padding-top: 10px;
+  }
+  .catalog-section summary {
+    list-style: none;
+    cursor: pointer;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .catalog-section summary::-webkit-details-marker { display: none; }
+  .catalog-section[open] summary {
+    color: var(--text);
+    margin-bottom: 8px;
+  }
+  .catalog-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .catalog-list {
+    max-height: 148px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .catalog-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--surface);
+    font-size: 11px;
+  }
+  .catalog-item-meta { min-width: 0; flex: 1; }
+  .catalog-item-title {
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .catalog-item-sub {
+    font-size: 10px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hint {
+    font-size: 10.5px;
+    color: var(--muted);
+    margin-top: 12px;
+    line-height: 1.45;
+  }
+  kbd {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 0 4px;
+    font-size: 10px;
+  }
+  .full-width { width: 100%; justify-content: center; text-align: center; }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div class="header-left">
+      <div class="logo">
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+      </div>
+      <div>
+        <h1>ReadAloud</h1>
+        <p id="headerSubtitle">Page reader</p>
+      </div>
+    </div>
+    <span id="modeBadge" class="mode-badge">Page</span>
+  </div>
+
+  <div class="tabs-wrap">
+    <div class="tabs">
+      <button id="tabReaderBtn" class="tab-btn active" type="button">Reader</button>
+      <button id="tabVoicesBtn" class="tab-btn" type="button">Voices</button>
+    </div>
+  </div>
+
+  <!-- READER TAB -->
+  <section id="readerPanel" class="panel">
+    <div id="pdfSection" hidden>
+      <div class="pdf-box">
+        <div id="pdfTitleLabel" class="pdf-title">PDF Document</div>
+        <div class="pdf-page-row">
+          <button id="pdfPrevPageBtn" class="btn-sm" type="button">‹ Prev</button>
+          <div class="inline-row">
+            <span>Page</span>
+            <input type="number" id="pdfPageInput" min="1" value="1" aria-label="Current PDF page" />
+            <span id="pdfTotalPages">/ 1</span>
+          </div>
+          <button id="pdfNextPageBtn" class="btn-sm" type="button">Next ›</button>
+        </div>
+        <div class="pdf-range-row">
+          <span>Range</span>
+          <input type="number" id="pdfRangeStart" min="1" value="1" aria-label="Start page" />
+          <span>–</span>
+          <input type="number" id="pdfRangeEnd" min="1" value="1" aria-label="End page" />
+          <button id="pdfThisPageBtn" class="btn-sm" type="button" title="Read only current page">Page</button>
+          <button id="pdfAllPagesBtn" class="btn-sm" type="button" title="Read all pages">All</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="alertBox" class="alert-box" hidden></div>
+    <div id="sentencePreview" class="sentence-preview" hidden></div>
+
+    <div id="playerControlsWrap">
+      <div class="controls">
+        <button id="prevSentenceBtn" class="ctrl-btn secondary" title="Previous sentence" aria-label="Previous sentence">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+        </button>
+        <button id="playPauseBtn" class="ctrl-btn" title="Play / Pause" aria-label="Play or pause reading">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        </button>
+        <button id="stopBtn" class="ctrl-btn secondary" title="Stop" aria-label="Stop reading">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M6 6h12v12H6z"/></svg>
+        </button>
+        <button id="nextSentenceBtn" class="ctrl-btn secondary" title="Next sentence" aria-label="Next sentence">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+        </button>
+      </div>
+      <div id="statusLabel">Ready</div>
+      <div class="progress-wrap">
+        <div id="progressFill" class="progress-fill"></div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="quickVoiceSelect">Voice <span id="quickVoiceTypeTag" class="tag-pill">Local AI</span></label>
+      <select id="quickVoiceSelect"></select>
+      <div id="quickVoiceDesc" class="voice-desc" hidden></div>
+    </div>
+
+    <div class="field">
+      <label for="quickRateRange">Speed <strong id="quickRateValue">1.0x</strong></label>
+      <input type="range" id="quickRateRange" min="0.5" max="2" step="0.1" value="1" />
+    </div>
+
+    <div id="pdfExtraActions" class="inline-row" style="margin-top:10px;" hidden>
+      <button id="openHighlightedPdfBtn" class="btn-sm primary full-width" type="button">
+        Open Highlighted View
+      </button>
+    </div>
+
+    <div id="restrictedActions" style="margin-top:10px;" hidden>
+      <button id="openLocalPdfBtn" class="btn-sm primary full-width" type="button">
+        Open Local PDF
+      </button>
+    </div>
+
+    <div id="webHint" class="hint">
+      Shortcut: <kbd>Ctrl+Shift+U</kbd> to play or pause.
+    </div>
+  </section>
+
+  <!-- VOICE SETTINGS TAB -->
+  <section id="voicesPanel" class="panel" hidden>
+    <div class="row-2 field">
+      <div>
+        <label for="langFilterSelect">Language</label>
+        <select id="langFilterSelect">
+          <option value="all">All Languages</option>
+        </select>
+      </div>
+      <div>
+        <label for="genderFilterSelect">Gender</label>
+        <select id="genderFilterSelect">
+          <option value="all">All</option>
+          <option value="female">Female</option>
+          <option value="male">Male</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="settingsVoiceSelect">Available Voices</label>
+      <div class="inline-row">
+        <select id="settingsVoiceSelect"></select>
+        <button id="previewVoiceBtn" class="btn-sm primary" type="button">Preview</button>
+      </div>
+      <div class="voice-badge-row">
+        <span id="settingsVoiceBadge" class="tag-pill">Local AI Voice</span>
+        <span id="voiceCountNote"></span>
+      </div>
+      <div id="settingsVoiceDesc" class="voice-desc" hidden></div>
+    </div>
+
+    <div class="field">
+      <label for="settingsRateRange">Speed <strong id="settingsRateValue">1.0x</strong></label>
+      <input type="range" id="settingsRateRange" min="0.5" max="2" step="0.1" value="1" />
+    </div>
+
+    <div class="field">
+      <label for="settingsPitchRange">Pitch <strong id="settingsPitchValue">1.0</strong></label>
+      <input type="range" id="settingsPitchRange" min="0.5" max="1.5" step="0.1" value="1" />
+    </div>
+
+    <div class="field">
+      <label for="settingsVolumeRange">Volume <strong id="settingsVolumeValue">100%</strong></label>
+      <input type="range" id="settingsVolumeRange" min="0" max="1" step="0.05" value="1" />
+    </div>
+
+    <details class="catalog-section">
+      <summary>
+        <span>Manage Local AI Voices</span>
+        <span>+</span>
+      </summary>
+      <div class="catalog-header">
+        <span style="font-size:11px; color:var(--muted);">Piper Neural (Offline)</span>
+        <select id="catalogLangFilter" style="width:auto; padding:2px 6px; font-size:11px;">
+          <option value="all">All</option>
+          <option value="en">English</option>
+          <option value="hi">Hindi</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+      <div id="catalogList" class="catalog-list"></div>
+    </details>
+  </section>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 190" width="840" height="190" role="img" aria-label="ReadAloud Extension Architecture Flow">
+  <defs>
+    <style>
+      .card-title { font: 600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; fill: #f4f4f5; }
+      .card-sub { font: 400 11px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #a1a1aa; }
+      .step-num { font: 700 10px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #2dd4bf; }
+      .label { font: 600 10.5px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #71717a; letter-spacing: 0.08em; }
+    </style>
+  </defs>
+
+  <rect x="0.5" y="0.5" width="839" height="189" rx="12" fill="#0f0f11" stroke="#27272a"/>
+  <text x="26" y="30" class="label">LOCAL EXECUTION PIPELINE (MV3)</text>
+
+  <!-- Animated flow connector tracks -->
+  <line x1="196" y1="102" x2="232" y2="102" stroke="#27272a" stroke-width="2"/>
+  <line x1="398" y1="102" x2="434" y2="102" stroke="#27272a" stroke-width="2"/>
+  <line x1="600" y1="102" x2="636" y2="102" stroke="#27272a" stroke-width="2"/>
+
+  <!-- Animated dashed overlays -->
+  <line x1="196" y1="102" x2="232" y2="102" stroke="#0d9488" stroke-width="2" stroke-dasharray="5 5">
+    <animate attributeName="stroke-dashoffset" from="20" to="0" dur="1.1s" repeatCount="indefinite"/>
+  </line>
+  <line x1="398" y1="102" x2="434" y2="102" stroke="#0d9488" stroke-width="2" stroke-dasharray="5 5">
+    <animate attributeName="stroke-dashoffset" from="20" to="0" dur="1.1s" repeatCount="indefinite"/>
+  </line>
+  <line x1="600" y1="102" x2="636" y2="102" stroke="#0d9488" stroke-width="2" stroke-dasharray="5 5">
+    <animate attributeName="stroke-dashoffset" from="20" to="0" dur="1.1s" repeatCount="indefinite"/>
+  </line>
+
+  <!-- Node 1 -->
+  <rect x="24" y="54" width="172" height="98" rx="10" fill="#18181b" stroke="#27272a"/>
+  <text x="40" y="76" class="step-num">01 / EXTRACT</text>
+  <text x="40" y="99" class="card-title">Page &amp; PDF Parser</text>
+  <text x="40" y="119" class="card-sub">content.js</text>
+  <text x="40" y="135" class="card-sub">pdf-extractor.js</text>
+
+  <!-- Node 2 -->
+  <rect x="232" y="54" width="166" height="98" rx="10" fill="#18181b" stroke="#27272a"/>
+  <text x="248" y="76" class="step-num">02 / ROUTE</text>
+  <text x="248" y="99" class="card-title">MV3 Coordinator</text>
+  <text x="248" y="119" class="card-sub">background.js</text>
+  <text x="248" y="135" class="card-sub">Header &amp; Tab Sync</text>
+
+  <!-- Node 3 -->
+  <rect x="434" y="54" width="166" height="98" rx="10" fill="#18181b" stroke="#0d9488" stroke-opacity="0.7"/>
+  <text x="450" y="76" class="step-num">03 / SYNTHESIZE</text>
+  <text x="450" y="99" class="card-title">Offscreen Neural</text>
+  <text x="450" y="119" class="card-sub">offscreen.js</text>
+  <text x="450" y="135" class="card-sub">ONNX + eSpeak WASM</text>
+
+  <!-- Node 4 -->
+  <rect x="636" y="54" width="180" height="98" rx="10" fill="#18181b" stroke="#27272a"/>
+  <text x="652" y="76" class="step-num">04 / RENDER</text>
+  <text x="652" y="99" class="card-title">Audio &amp; Highlight</text>
+  <text x="652" y="119" class="card-sub">reader.html / popup</text>
+  <text x="652" y="135" class="card-sub">Sentence + Word Sync</text>
+
+  <!-- Traveling signal pulse -->
+  <circle cx="24" cy="102" r="4" fill="#2dd4bf">
+    <animate attributeName="cx" values="196;232;398;434;600;636" dur="3.6s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;0;1;0;1" dur="3.6s" repeatCount="indefinite"/>
+  </circle>
+</svg>

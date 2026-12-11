@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 240" width="840" height="240" role="img" aria-label="ReadAloud Accessible Page and PDF Reader Banner">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f0f11"/>
+      <stop offset="100%" stop-color="#16181d"/>
+    </linearGradient>
+    <radialGradient id="tealGlow" cx="78%" cy="45%" r="48%">
+      <stop offset="0%" stop-color="#0d9488" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#0d9488" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="tealBar" x1="0%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#0f766e"/>
+      <stop offset="100%" stop-color="#2dd4bf"/>
+    </linearGradient>
+    <style>
+      .title { font: 700 34px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; fill: #f4f4f5; letter-spacing: -0.02em; }
+      .sub { font: 400 14.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; fill: #a1a1aa; }
+      .eyebrow { font: 600 10.5px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; fill: #2dd4bf; letter-spacing: 0.1em; }
+      .pill-text { font: 500 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; fill: #d4d4d8; }
+      .doc-label { font: 600 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #71717a; }
+    </style>
+  </defs>
+
+  <rect x="0.5" y="0.5" width="839" height="239" rx="14" fill="url(#bgGrad)" stroke="#27272a"/>
+  <rect x="1" y="1" width="838" height="238" rx="14" fill="url(#tealGlow)"/>
+
+  <!-- Subtle architectural grid lines -->
+  <g stroke="#27272a" stroke-width="1" opacity="0.45">
+    <line x1="0" y1="54" x2="840" y2="54"/>
+    <line x1="535" y1="0" x2="535" y2="240"/>
+  </g>
+
+  <!-- Header bar status -->
+  <circle cx="34" cy="27" r="4" fill="#0d9488">
+    <animate attributeName="opacity" values="1;0.35;1" dur="2.2s" repeatCount="indefinite"/>
+  </circle>
+  <text x="46" y="31" class="eyebrow">MANIFEST V3  |  LOCAL ONNX TTS  |  PDF &amp; WEB READER</text>
+
+  <!-- Main typography -->
+  <text x="32" y="102" class="title">ReadAloud</text>
+  <text x="32" y="128" class="sub">Offline neural voice narration and distraction-free article</text>
+  <text x="32" y="149" class="sub">and PDF reading inside Chrome with synchronized highlighting.</text>
+
+  <!-- Feature pills -->
+  <g transform="translate(32, 178)">
+    <rect x="0" y="0" width="112" height="26" rx="13" fill="#18181b" stroke="#27272a"/>
+    <text x="56" y="17" text-anchor="middle" class="pill-text">Piper Neural AI</text>
+
+    <rect x="122" y="0" width="108" height="26" rx="13" fill="#18181b" stroke="#27272a"/>
+    <text x="176" y="17" text-anchor="middle" class="pill-text">PDF.js Local</text>
+
+    <rect x="240" y="0" width="118" height="26" rx="13" fill="#18181b" stroke="#27272a"/>
+    <text x="299" y="17" text-anchor="middle" class="pill-text">English + Hindi</text>
+
+    <rect x="368" y="0" width="114" height="26" rx="13" fill="#18181b" stroke="#27272a"/>
+    <text x="425" y="17" text-anchor="middle" class="pill-text">Zero Cloud API</text>
+  </g>
+
+  <!-- Right Panel: Live Highlight + Audio Equalizer Visual -->
+  <text x="562" y="31" class="doc-label">SYNCHRONIZED NARRATION</text>
+
+  <!-- Mock reader card inside banner -->
+  <rect x="560" y="72" width="248" height="136" rx="10" fill="#141418" stroke="#27272a"/>
+
+  <!-- Mock text lines with animated teal underline highlight -->
+  <rect x="578" y="92" width="160" height="7" rx="3.5" fill="#27272a"/>
+  <rect x="578" y="109" width="210" height="7" rx="3.5" fill="#27272a"/>
+  <rect x="578" y="126" width="142" height="7" rx="3.5" fill="#27272a"/>
+
+  <!-- Animated active highlight bar across lines -->
+  <rect x="578" y="100" width="44" height="2.5" rx="1.25" fill="#2dd4bf">
+    <animate attributeName="x" values="578;632;686;578;650;578" dur="4.2s" repeatCount="indefinite"/>
+    <animate attributeName="y" values="100;100;100;117;117;134" dur="4.2s" repeatCount="indefinite"/>
+    <animate attributeName="width" values="46;48;50;62;74;56" dur="4.2s" repeatCount="indefinite"/>
+  </rect>
+
+  <!-- Animated voice equalizer bars -->
+  <g transform="translate(578, 152)">
+    <rect x="0" y="20" width="6" height="14" rx="3" fill="url(#tealBar)">
+      <animate attributeName="height" values="10;30;14;26;10" dur="1.1s" repeatCount="indefinite"/>
+      <animate attributeName="y" values="24;4;20;8;24" dur="1.1s" repeatCount="indefinite"/>
+    </rect>
+    <rect x="13" y="12" width="6" height="22" rx="3" fill="url(#tealBar)">
+      <animate attributeName="height" values="22;10;32;14;22" dur="0.9s" repeatCount="indefinite"/>
+      <animate attributeName="y" values="12;24;2;20;12" dur="0.9s" repeatCount="indefinite"/>
+    </rect>
+    <rect x="26" y="6" width="6" height="28" rx="3" fill="url(#tealBar)">
+      <animate attributeName="height" values="28;14;20;34;28" dur="1.25s" repeatCount="indefinite"/>
+      <animate attributeName="y" values="6;20;14;0;6" dur="1.25s" repeatCount="indefinite"/>
+    </rect>
+    <rect x="39" y="16" width="6" height="18" rx="3" fill="url(#tealBar)">
+      <animate attributeName="height" values="14;28;10;22;14" dur="0.85s" repeatCount="indefinite"/>
+      <animate attributeName="y" values="20;6;24;12;20" dur="0.85s" repeatCount="indefinite"/>
+    </rect>
+    <rect x="52" y="10" width="6" height="24" rx="3" fill="url(#tealBar)">
+      <animate attributeName="height" values="24;32;12;26;24" dur="1.05s" repeatCount="indefinite"/>
+      <animate attributeName="y" values="10;2;22;8;10" dur="1.05s" repeatCount="indefinite"/>
+    </rect>
+    <rect x="65" y="18" width="6" height="16" rx="3" fill="url(#tealBar)">
+      <animate attributeName="height" values="12;24;30;14;12" dur="1.15s" repeatCount="indefinite"/>
+      <animate attributeName="y" values="22;10;4;20;22" dur="1.15s" repeatCount="indefinite"/>
+    </rect>
+    <rect x="78" y="14" width="6" height="20" rx="3" fill="url(#tealBar)">
+      <animate attributeName="height" values="20;10;26;16;20" dur="0.95s" repeatCount="indefinite"/>
+      <animate attributeName="y" values="14;24;8;18;14" dur="0.95s" repeatCount="indefinite"/>
+    </rect>
+    <rect x="91" y="20" width="6" height="14" rx="3" fill="url(#tealBar)">
+      <animate attributeName="height" values="14;28;16;10;14" dur="1.2s" repeatCount="indefinite"/>
+      <animate attributeName="y" values="20;6;18;24;20" dur="1.2s" repeatCount="indefinite"/>
+    </rect>
+    <text x="116" y="17" class="pill-text" fill="#e4e4e7">22,050 Hz PCM</text>
+    <text x="116" y="33" class="doc-label">100% On-Device Audio</text>
+  </g>
+</svg>
